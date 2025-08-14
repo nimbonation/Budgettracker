@@ -1,0 +1,635 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Financial Planner</title>
+  <!-- Tailwind (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    .card { @apply bg-white rounded-2xl shadow-sm p-5 sm:p-6; }
+    .label { @apply text-sm text-neutral-600; }
+    .stat { @apply text-xl font-semibold; }
+    .hint { @apply text-xs text-neutral-500; }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type="number"] { -moz-appearance: textfield; }
+    /* Buttons for preset APR chips */
+    .chip { @apply px-2 py-1 rounded-full border text-xs cursor-pointer hover:bg-neutral-100; }
+  </style>
+</head>
+<body class="bg-neutral-50 text-neutral-900 antialiased">
+  <main class="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight">Financial Planner <span class="text-xs text-neutral-400">v1.0 layout</span></h1>
+        <p class="hint">Minimal. Clear. Built around the 50/20/30 rule — adjustable for you.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <label class="label">Currency</label>
+        <select id="currency" class="border rounded-lg px-3 py-2">
+          <option>KWD</option><option>USD</option><option>EUR</option><option>GBP</option><option>AED</option><option>SAR</option>
+        </select>
+      </div>
+    </header>
+
+    <!-- Income & Ratios -->
+    <section class="card space-y-6">
+      <div class="grid sm:grid-cols-4 gap-4">
+        <div class="sm:col-span-1 space-y-2">
+          <label class="label">Monthly Salary (<span id="salaryCcy">KWD</span>)</label>
+          <input id="salary" type="number" inputmode="decimal" min="0" value="0"
+                 class="w-full h-14 text-2xl sm:text-3xl font-bold border rounded-xl px-4" />
+          <p class="hint">Shown at top of all calculations.</p>
+        </div>
+        <div class="sm:col-span-3 grid sm:grid-cols-3 gap-6">
+          <!-- Expenses slider -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="label capitalize">expenses</label>
+              <span id="pct-expenses" class="text-sm font-medium">50%</span>
+            </div>
+            <input id="slider-expenses" type="range" min="0" max="100" value="50" class="w-full"/>
+            <div class="text-sm text-neutral-600" id="amt-expenses">—</div>
+          </div>
+          <!-- Spendings slider -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="label capitalize">spendings</label>
+              <span id="pct-spendings" class="text-sm font-medium">20%</span>
+            </div>
+            <input id="slider-spendings" type="range" min="0" max="100" value="20" class="w-full"/>
+            <div class="text-sm text-neutral-600" id="amt-spendings">—</div>
+          </div>
+          <!-- Savings slider -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="label capitalize">savings</label>
+              <span id="pct-savings" class="text-sm font-medium">30%</span>
+            </div>
+            <input id="slider-savings" type="range" min="0" max="100" value="30" class="w-full"/>
+            <div class="text-sm text-neutral-600" id="amt-savings">—</div>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <input id="autobalance" type="checkbox" class="h-4 w-4" checked />
+        <label for="autobalance" class="label">Auto-balance to 100%</label>
+        <button id="reset-502030" class="ml-auto border rounded-lg px-3 py-2 text-sm">Reset 50/20/30</button>
+      </div>
+    </section>
+
+    <!-- Buckets -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <!-- Expenses -->
+      <div class="card space-y-4">
+        <div class="flex items-center gap-2">
+          <h2 class="text-lg font-semibold">Expenses</h2>
+        </div>
+        <div class="text-sm text-neutral-500">Target: <span id="target-expenses">—</span> • Items total: <span id="total-expenses">—</span></div>
+        <div id="list-expenses" class="space-y-3"></div>
+        <button class="border rounded-lg px-3 py-2 text-sm" data-add="expenses">+ Add item</button>
+        <div id="flag-expenses" class="text-sm text-neutral-600">Within target</div>
+      </div>
+
+      <!-- Spendings -->
+      <div class="card space-y-4">
+        <div class="flex items-center gap-2">
+          <h2 class="text-lg font-semibold">Spendings</h2>
+        </div>
+        <div class="text-sm text-neutral-500">Target: <span id="target-spendings">—</span> • Items total: <span id="total-spendings">—</span></div>
+        <div id="list-spendings" class="space-y-3"></div>
+        <button class="border rounded-lg px-3 py-2 text-sm" data-add="spendings">+ Add item</button>
+        <div id="flag-spendings" class="text-sm text-neutral-600">Within target</div>
+      </div>
+
+      <!-- Savings & Investments -->
+      <div class="card space-y-4">
+        <div class="flex items-center gap-2">
+          <h2 class="text-lg font-semibold">Savings & Investments</h2>
+        </div>
+        <div class="text-sm text-neutral-500">Bucket: <span id="target-savings">—</span></div>
+
+        <div class="border rounded-xl p-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="label">Investments</label>
+            <span id="split-investments" class="text-sm font-medium">60%</span>
+          </div>
+          <input id="slider-investments" type="range" min="0" max="100" value="60" />
+          <div class="text-sm text-neutral-600" id="amt-investments">—</div>
+        </div>
+
+        <div class="border rounded-xl p-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="label">Travel</label>
+            <span id="split-travel" class="text-sm font-medium">15%</span>
+          </div>
+          <input id="slider-travel" type="range" min="0" max="100" value="15" />
+          <div class="text-sm text-neutral-600" id="amt-travel">—</div>
+        </div>
+
+        <div class="border rounded-xl p-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="label">Cash Savings</label>
+            <span id="split-cash" class="text-sm font-medium">25%</span>
+          </div>
+          <input id="slider-cash" type="range" min="0" max="100" value="25" />
+          <div class="text-sm text-neutral-600" id="amt-cash">—</div>
+        </div>
+
+        <div class="text-sm"><span class="font-medium">Investing this month:</span> <span id="investing-month">—</span></div>
+      </div>
+    </section>
+
+    <!-- ETF Projection -->
+    <section class="card space-y-5">
+      <div class="flex items-center gap-2">
+        <h2 class="text-lg font-semibold">ETF Projection Calculator</h2>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-5 gap-4">
+        <div>
+          <label class="label">Initial (<span class="ccy">KWD</span>)</label>
+          <input id="etf-initial" type="number" inputmode="decimal" min="0" value="0" class="w-full border rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="label">Monthly Contribution</label>
+          <input id="etf-monthly" type="text" readonly class="w-full bg-neutral-100 border rounded-xl px-3 py-2"/>
+          <p class="hint">Auto-filled from “Investments” split.</p>
+        </div>
+        <div>
+          <label class="label">Expected Annual Return (%)</label>
+          <input id="etf-apr-num" type="number" inputmode="decimal" min="0" step="0.1" value="9" class="w-full border rounded-xl px-3 py-2" />
+          <div class="flex gap-2 mt-2">
+            <button class="chip" data-apr="8">8%</button>
+            <button class="chip" data-apr="9">9%</button>
+            <button class="chip" data-apr="10">10%</button>
+            <button class="chip" data-apr="11">11%</button>
+          </div>
+        </div>
+        <div class="sm:col-span-2">
+          <label class="label">Duration (Years)</label>
+          <input id="etf-years" type="range" min="1" max="40" step="1" value="15" class="w-full"/>
+          <div class="text-sm text-neutral-600"><span id="etf-years-val">15</span> years</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="card bg-white/50">
+          <div class="hint">Total Contributions</div>
+          <div id="etf-contrib" class="stat">—</div>
+        </div>
+        <div class="card bg-white/50">
+          <div class="hint">Estimated Growth</div>
+          <div id="etf-growth" class="stat">—</div>
+        </div>
+        <div class="card bg-white/50">
+          <div class="hint">Projected Future Value</div>
+          <div id="etf-final" class="stat">—</div>
+        </div>
+      </div>
+
+      <div class="w-full h-64">
+        <canvas id="etf-chart" aria-label="Projected balance chart"></canvas>
+      </div>
+
+      <p class="hint">Projections are estimates with monthly compounding; actual returns vary.</p>
+    </section>
+
+    <!-- Travel Savings Projection -->
+    <section class="card space-y-5">
+      <div class="flex items-center gap-2">
+        <h2 class="text-lg font-semibold">Travel Savings Planner</h2>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-5 gap-4">
+        <div>
+          <label class="label">Initial (<span class="ccy">KWD</span>)</label>
+          <input id="travel-initial" type="number" inputmode="decimal" min="0" value="0" class="w-full border rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="label">Monthly Allocation</label>
+          <input id="travel-monthly" type="text" readonly class="w-full bg-neutral-100 border rounded-xl px-3 py-2"/>
+          <p class="hint">Auto-filled from “Travel” split.</p>
+        </div>
+        <div>
+          <label class="label">Annual Yield (%)</label>
+          <input id="travel-apr-num" type="number" inputmode="decimal" min="0" step="0.1" value="2" class="w-full border rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="label">Trip Target (<span class="ccy">KWD</span>)</label>
+          <input id="travel-target" type="number" inputmode="decimal" min="0" value="1500" class="w-full border rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="label">Horizon (Years)</label>
+          <input id="travel-years" type="range" min="1" max="20" step="1" value="3" class="w-full"/>
+          <div class="text-sm text-neutral-600"><span id="travel-years-val">3</span> years</div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="card bg-white/50">
+          <div class="hint">Total Contributions</div>
+          <div id="travel-contrib" class="stat">—</div>
+        </div>
+        <div class="card bg-white/50">
+          <div class="hint">Estimated Growth</div>
+          <div id="travel-growth" class="stat">—</div>
+        </div>
+        <div class="card bg-white/50">
+          <div class="hint">Projected Value</div>
+          <div id="travel-final" class="stat">—</div>
+        </div>
+      </div>
+      <div class="w-full h-64">
+        <canvas id="travel-chart" aria-label="Travel balance chart"></canvas>
+      </div>
+      <div class="text-sm text-neutral-700" id="travel-eta">—</div>
+    </section>
+
+    <!-- Cash Savings Projection -->
+    <section class="card space-y-5">
+      <div class="flex items-center gap-2">
+        <h2 class="text-lg font-semibold">Cash Savings Planner</h2>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-5 gap-4">
+        <div>
+          <label class="label">Initial (<span class="ccy">KWD</span>)</label>
+          <input id="cash-initial" type="number" inputmode="decimal" min="0" value="0" class="w-full border rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="label">Monthly Allocation</label>
+          <input id="cash-monthly" type="text" readonly class="w-full bg-neutral-100 border rounded-xl px-3 py-2"/>
+          <p class="hint">Auto-filled from “Cash Savings” split.</p>
+        </div>
+        <div>
+          <label class="label">Annual Yield (%)</label>
+          <input id="cash-apr-num" type="number" inputmode="decimal" min="0" step="0.1" value="1" class="w-full border rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="label">Goal (<span class="ccy">KWD</span>)</label>
+          <input id="cash-target" type="number" inputmode="decimal" min="0" value="3000" class="w-full border rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="label">Horizon (Years)</label>
+          <input id="cash-years" type="range" min="1" max="20" step="1" value="5" class="w-full"/>
+          <div class="text-sm text-neutral-600"><span id="cash-years-val">5</span> years</div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="card bg-white/50">
+          <div class="hint">Total Contributions</div>
+          <div id="cash-contrib" class="stat">—</div>
+        </div>
+        <div class="card bg-white/50">
+          <div class="hint">Estimated Growth</div>
+          <div id="cash-growth" class="stat">—</div>
+        </div>
+        <div class="card bg-white/50">
+          <div class="hint">Projected Value</div>
+          <div id="cash-final" class="stat">—</div>
+        </div>
+      </div>
+      <div class="w-full h-64">
+        <canvas id="cash-chart" aria-label="Cash balance chart"></canvas>
+      </div>
+      <div class="text-sm text-neutral-700" id="cash-eta">—</div>
+    </section>
+
+    <footer class="text-center hint py-6">Built for your chosen currency • Local-only app • v1.0 visual style</footer>
+  </main>
+
+  <script>
+    // --------- Utilities ----------
+    const $ = (id) => document.getElementById(id);
+    const fmt = (n, ccy) => new Intl.NumberFormat('en-US', { style: 'currency', currency: ccy, maximumFractionDigits: 3 }).format(Number(n||0));
+    const monthlyRate = (aprPct) => Math.pow(1 + aprPct/100, 1/12) - 1;
+    const compact = (n) => new Intl.NumberFormat('en-US', {notation:'compact',maximumFractionDigits:1}).format(n);
+
+    // --------- State ----------
+    const state = {
+      ccy: 'KWD',
+      salary: 0,
+      ratios: { expenses: 50, spendings: 20, savings: 30 },
+      savingsSplit: { investments: 60, travel: 15, cash: 25 },
+      expenses: [{ id: crypto.randomUUID(), name: 'Rent', amount: 0 }],
+      spendings: [{ id: crypto.randomUUID(), name: 'Gym', amount: 0 }],
+      etf: { initial: 0, apr: 9, years: 15 },
+      travel: { initial: 0, apr: 2, target: 1500, years: 3 },
+      cash: { initial: 0, apr: 1, target: 3000, years: 5 },
+    };
+
+    // --------- Elements ----------
+    const currencySel = $('currency');
+    const salaryInput = $('salary');
+    const salaryCcy = $('salaryCcy');
+    const sliders = {
+      expenses: $('slider-expenses'),
+      spendings: $('slider-spendings'),
+      savings: $('slider-savings'),
+    };
+    const pctLabels = {
+      expenses: $('pct-expenses'),
+      spendings: $('pct-spendings'),
+      savings: $('pct-savings'),
+    };
+    const amtLabels = {
+      expenses: $('amt-expenses'),
+      spendings: $('amt-spendings'),
+      savings: $('amt-savings'),
+    };
+    const targets = {
+      expenses: $('target-expenses'),
+      spendings: $('target-spendings'),
+      savings: $('target-savings'),
+    };
+    const totals = {
+      expenses: $('total-expenses'),
+      spendings: $('total-spendings'),
+    };
+    const flags = {
+      expenses: $('flag-expenses'),
+      spendings: $('flag-spendings'),
+    };
+    const listWrap = {
+      expenses: $('list-expenses'),
+      spendings: $('list-spendings'),
+    };
+
+    const ssSliders = {
+      investments: $('slider-investments'),
+      travel: $('slider-travel'),
+      cash: $('slider-cash'),
+    };
+    const ssPct = {
+      investments: $('split-investments'),
+      travel: $('split-travel'),
+      cash: $('split-cash'),
+    };
+    const ssAmt = {
+      investments: $('amt-investments'),
+      travel: $('amt-travel'),
+      cash: $('amt-cash'),
+    };
+    const investingMonth = $('investing-month');
+
+    // ETF
+    const etfInitial = $('etf-initial');
+    const etfMonthly = $('etf-monthly');
+    const etfAPRNum = $('etf-apr-num');
+    const etfYears = $('etf-years'); const etfYearsVal = $('etf-years-val');
+    const etfContrib = $('etf-contrib'); const etfGrowth = $('etf-growth'); const etfFinal = $('etf-final');
+
+    // Travel
+    const travelInitial = $('travel-initial');
+    const travelMonthly = $('travel-monthly');
+    const travelAPRNum = $('travel-apr-num');
+    const travelYears = $('travel-years'); const travelYearsVal = $('travel-years-val');
+    const travelTarget = $('travel-target');
+    const travelContrib = $('travel-contrib'); const travelGrowth = $('travel-growth'); const travelFinal = $('travel-final'); const travelEta = $('travel-eta');
+
+    // Cash
+    const cashInitial = $('cash-initial');
+    const cashMonthly = $('cash-monthly');
+    const cashAPRNum = $('cash-apr-num');
+    const cashYears = $('cash-years'); const cashYearsVal = $('cash-years-val');
+    const cashTarget = $('cash-target');
+    const cashContrib = $('cash-contrib'); const cashGrowth = $('cash-growth'); const cashFinal = $('cash-final'); const cashEta = $('cash-eta');
+
+    // --------- List item renderer ----------
+    function renderList(bucket) {
+      const wrap = listWrap[bucket];
+      wrap.innerHTML = '';
+      state[bucket].forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-12 gap-3 items-center';
+        row.innerHTML = `
+          <input class="col-span-7 border rounded-xl px-3 py-2" value="${item.name}" />
+          <input class="col-span-4 border rounded-xl px-3 py-2" type="number" inputmode="decimal" value="${item.amount}" />
+          <button class="col-span-1 text-neutral-500 hover:text-neutral-800" title="Remove">✕</button>
+        `;
+        const [nameEl, amtEl, delBtn] = row.children;
+        nameEl.addEventListener('input', (e)=>{ item.name = e.target.value; });
+        amtEl.addEventListener('input', (e)=>{ item.amount = Number(e.target.value||0); update(); });
+        delBtn.addEventListener('click', ()=>{ state[bucket] = state[bucket].filter(x=>x.id!==item.id); renderList(bucket); update(); });
+        wrap.appendChild(row);
+      });
+    }
+    renderList('expenses'); renderList('spendings');
+
+    // Add item buttons
+    document.querySelectorAll('[data-add]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const bucket = btn.getAttribute('data-add');
+        state[bucket].push({ id: crypto.randomUUID(), name: 'New Item', amount: 0 });
+        renderList(bucket); update();
+      });
+    });
+
+    // --------- Charts ----------
+    let etfChart, travelChart, cashChart;
+    function drawLineChart(canvasId, points, ccy) {
+      const ctx = document.getElementById(canvasId).getContext('2d');
+      const existing = { 'etf-chart': etfChart, 'travel-chart': travelChart, 'cash-chart': cashChart }[canvasId];
+      if (existing) existing.destroy();
+      const chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: points.map(p=>`Y${p.year} M${((p.month-1)%12)+1}`),
+          datasets: [{ label: 'Projected Balance', data: points.map(p=>p.balance), borderWidth: 2, pointRadius: 0, tension: 0.25 }]
+        },
+        options: {
+          maintainAspectRatio: false,
+          plugins: { legend: { display:false }, tooltip:{ callbacks:{ label:(ctx)=> new Intl.NumberFormat('en-US',{style:'currency',currency:ccy}).format(ctx.parsed.y) }}},
+          scales: { x:{ display:false }, y:{ ticks:{ callback:(v)=>compact(v) }} },
+          elements: { line: { borderColor: '#0f172a' } }
+        }
+      });
+      if (canvasId==='etf-chart') etfChart=chart;
+      if (canvasId==='travel-chart') travelChart=chart;
+      if (canvasId==='cash-chart') cashChart=chart;
+    }
+
+    // --------- Math ----------
+    function bucketAmounts() {
+      const s = Number(state.salary||0);
+      return {
+        expenses: s * state.ratios.expenses/100,
+        spendings: s * state.ratios.spendings/100,
+        savings:  s * state.ratios.savings/100,
+      };
+    }
+    function savingsSplitAmounts() {
+      const b = bucketAmounts().savings;
+      const total = Math.max(1, state.savingsSplit.investments + state.savingsSplit.travel + state.savingsSplit.cash);
+      return {
+        investments: b * state.savingsSplit.investments / total,
+        travel:      b * state.savingsSplit.travel      / total,
+        cash:        b * state.savingsSplit.cash        / total,
+      };
+    }
+    function fvSchedule({initial=0, monthly=0, aprPct=8, years=10, atStart=false}) {
+      const months = Math.max(0, Math.round(years*12));
+      const r = monthlyRate(aprPct);
+      const rows = [];
+      let bal = Number(initial||0);
+      for (let m=1; m<=months; m++) {
+        if (atStart) bal += monthly;
+        const interest = bal * r;
+        bal += interest;
+        if (!atStart) bal += monthly;
+        rows.push({ month:m, year: Math.ceil(m/12), balance: bal });
+      }
+      return rows;
+    }
+
+    // --------- Update / render ----------
+    function updateRatiosFromSlider(changedKey) {
+      if ($('autobalance').checked) {
+        const target = 100 - Number(sliders[changedKey].value);
+        const otherKeys = ['expenses','spendings','savings'].filter(k=>k!==changedKey);
+        const curOther = Number(sliders[otherKeys[0]].value) + Number(sliders[otherKeys[1]].value);
+        const scale = curOther===0 ? 0 : target/curOther;
+        sliders[otherKeys[0]].value = Math.max(0, Math.round(Number(sliders[otherKeys[0]].value)*scale));
+        sliders[otherKeys[1]].value = Math.max(0, Math.round(Number(sliders[otherKeys[1]].value)*scale));
+      }
+      state.ratios.expenses = Number(sliders.expenses.value);
+      state.ratios.spendings = Number(sliders.spendings.value);
+      state.ratios.savings = 100 - state.ratios.expenses - state.ratios.spendings;
+      sliders.savings.value = state.ratios.savings;
+    }
+
+    function update() {
+      // currency labels
+      document.querySelectorAll('.ccy').forEach(el=>{ el.textContent = state.ccy; });
+      salaryCcy.textContent = state.ccy;
+
+      // ratio UI
+      ssPct.investments.textContent = state.savingsSplit.investments + '%';
+      ssPct.travel.textContent      = state.savingsSplit.travel + '%';
+      ssPct.cash.textContent        = state.savingsSplit.cash + '%';
+
+      pctLabels.expenses.textContent  = state.ratios.expenses + '%';
+      pctLabels.spendings.textContent = state.ratios.spendings + '%';
+      pctLabels.savings.textContent   = state.ratios.savings + '%';
+
+      const b = bucketAmounts();
+      amtLabels.expenses.textContent  = fmt(b.expenses, state.ccy);
+      amtLabels.spendings.textContent = fmt(b.spendings, state.ccy);
+      amtLabels.savings.textContent   = fmt(b.savings, state.ccy);
+      targets.expenses.textContent    = fmt(b.expenses, state.ccy);
+      targets.spendings.textContent   = fmt(b.spendings, state.ccy);
+      targets.savings.textContent     = fmt(b.savings, state.ccy);
+
+      const totalExp = state.expenses.reduce((a,x)=>a+Number(x.amount||0),0);
+      const totalSpn = state.spendings.reduce((a,x)=>a+Number(x.amount||0),0);
+      totals.expenses.textContent = fmt(totalExp, state.ccy);
+      totals.spendings.textContent = fmt(totalSpn, state.ccy);
+      flags.expenses.textContent = totalExp > b.expenses ? 'Over target' : 'Within target';
+      flags.expenses.className = 'text-sm ' + (totalExp > b.expenses ? 'text-red-600':'text-neutral-600');
+      flags.spendings.textContent = totalSpn > b.spendings ? 'Over target' : 'Within target';
+      flags.spendings.className = 'text-sm ' + (totalSpn > b.spendings ? 'text-red-600':'text-neutral-600');
+
+      // savings split
+      const s = savingsSplitAmounts();
+      ssAmt.investments.textContent = fmt(s.investments, state.ccy);
+      ssAmt.travel.textContent      = fmt(s.travel, state.ccy);
+      ssAmt.cash.textContent        = fmt(s.cash, state.ccy);
+      investingMonth.textContent    = fmt(s.investments, state.ccy);
+
+      // ETF monthly contribution field
+      etfMonthly.value = fmt(s.investments, state.ccy);
+
+      // ETF schedule & stats
+      const initial = Number(etfInitial.value||0);
+      const apr = Number(etfAPRNum.value||0);
+      const years = Number(etfYears.value||0);
+      const schedule = fvSchedule({ initial, monthly: s.investments, aprPct: apr, years, atStart: false });
+      const finalVal = schedule.length ? schedule[schedule.length-1].balance : 0;
+      const contrib  = initial + s.investments * years * 12;
+      const growth   = Math.max(0, finalVal - contrib);
+      etfContrib.textContent = fmt(contrib, state.ccy);
+      etfGrowth.textContent  = fmt(growth, state.ccy);
+      etfFinal.textContent   = fmt(finalVal, state.ccy);
+      drawLineChart('etf-chart', schedule, state.ccy);
+
+      // Travel schedule
+      const tInit = Number(travelInitial.value||0);
+      const tApr  = Number(travelAPRNum.value||0);
+      const tYears= Number(travelYears.value||0);
+      const tTarget = Number(travelTarget.value||0);
+      const tSched = fvSchedule({ initial: tInit, monthly: s.travel, aprPct: tApr, years: tYears, atStart: false });
+      const tFinal = tSched.length ? tSched[tSched.length-1].balance : 0;
+      const tContrib = tInit + s.travel * tYears * 12;
+      const tGrowth  = Math.max(0, tFinal - tContrib);
+      travelContrib.textContent = fmt(tContrib, state.ccy);
+      travelGrowth.textContent  = fmt(tGrowth, state.ccy);
+      travelFinal.textContent   = fmt(tFinal, state.ccy);
+      drawLineChart('travel-chart', tSched, state.ccy);
+      const hitIndex = tSched.findIndex(r=>r.balance >= tTarget);
+      if (hitIndex === -1) travelEta.textContent = 'With current inputs, the target is not reached within the selected horizon.';
+      else { const d=new Date(); d.setMonth(d.getMonth()+hitIndex+1); travelEta.textContent = `Estimated date to reach ${fmt(tTarget, state.ccy)}: ${d.toLocaleDateString()}`; }
+
+      // Cash schedule
+      const cInit = Number(cashInitial.value||0);
+      const cApr  = Number(cashAPRNum.value||0);
+      const cYears= Number(cashYears.value||0);
+      const cTarget = Number(cashTarget.value||0);
+      const cSched = fvSchedule({ initial: cInit, monthly: s.cash, aprPct: cApr, years: cYears, atStart: false });
+      const cFinal = cSched.length ? cSched[cSched.length-1].balance : 0;
+      const cContrib = cInit + s.cash * cYears * 12;
+      const cGrowth  = Math.max(0, cFinal - cContrib);
+      cashContrib.textContent = fmt(cContrib, state.ccy);
+      cashGrowth.textContent  = fmt(cGrowth, state.ccy);
+      cashFinal.textContent   = fmt(cFinal, state.ccy);
+      drawLineChart('cash-chart', cSched, state.ccy);
+      const cHitIndex = cSched.findIndex(r=>r.balance >= cTarget);
+      if (cHitIndex === -1) cashEta.textContent = 'With current inputs, the goal is not reached within the selected horizon.';
+      else { const d=new Date(); d.setMonth(d.getMonth()+cHitIndex+1); cashEta.textContent = `Estimated date to reach ${fmt(cTarget, state.ccy)}: ${d.toLocaleDateString()}`; }
+    }
+
+    // --------- Events ----------
+    currencySel.addEventListener('change', (e)=>{ state.ccy = e.target.value; update(); });
+    salaryInput.addEventListener('input', (e)=>{ state.salary = Number(e.target.value||0); update(); });
+
+    Object.entries(sliders).forEach(([key, el])=>{
+      el.addEventListener('input', ()=>{ updateRatiosFromSlider(key); update(); });
+    });
+
+    $('reset-502030').addEventListener('click', ()=>{
+      sliders.expenses.value = 50; sliders.spendings.value = 20; sliders.savings.value = 30;
+      state.ratios = { expenses:50, spendings:20, savings:30 };
+      update();
+    });
+
+    // savings split sliders
+    Object.entries(ssSliders).forEach(([key, el])=>{
+      el.addEventListener('input', ()=>{ state.savingsSplit[key] = Number(el.value); update(); });
+    });
+
+    // ETF inputs + APR preset chips
+    etfInitial.addEventListener('input', ()=>update());
+    etfAPRNum.addEventListener('input', ()=>update());
+    etfYears.addEventListener('input', ()=>{ etfYearsVal.textContent = etfYears.value; update(); });
+    document.querySelectorAll('[data-apr]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{ etfAPRNum.value = btn.getAttribute('data-apr'); update(); });
+    });
+
+    // Travel inputs
+    travelInitial.addEventListener('input', ()=>update());
+    travelAPRNum.addEventListener('input', ()=>update());
+    travelTarget.addEventListener('input', ()=>update());
+    travelYears.addEventListener('input', ()=>{ travelYearsVal.textContent = travelYears.value; update(); });
+
+    // Cash inputs
+    cashInitial.addEventListener('input', ()=>update());
+    cashAPRNum.addEventListener('input', ()=>update());
+    cashTarget.addEventListener('input', ()=>update());
+    cashYears.addEventListener('input', ()=>{ cashYearsVal.textContent = cashYears.value; update(); });
+
+    // Init UI
+    update();
+  </script>
+</body>
+</html>
